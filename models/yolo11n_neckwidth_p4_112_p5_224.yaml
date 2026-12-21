@@ -1,0 +1,34 @@
+# YOLO11n VOC with a selectively narrowed detection neck.
+# P3 remains 64 channels.  P4/P5 outputs are 112/224 instead of 128/256.
+nc: 20
+scale: n
+scales:
+  n: [0.50, 0.25, 1024]
+
+backbone:
+  - [-1, 1, Conv, [64, 3, 2]]
+  - [-1, 1, Conv, [128, 3, 2]]
+  - [-1, 2, C3k2, [256, False, 0.25]]
+  - [-1, 1, Conv, [256, 3, 2]]
+  - [-1, 2, C3k2, [512, False, 0.25]]
+  - [-1, 1, Conv, [512, 3, 2]]
+  - [-1, 2, C3k2, [512, True]]
+  - [-1, 1, Conv, [1024, 3, 2]]
+  - [-1, 2, C3k2, [1024, True]]
+  - [-1, 1, SPPF, [1024, 5]]
+  - [-1, 2, C2PSA, [1024]]
+
+head:
+  - [-1, 1, nn.Upsample, [None, 2, nearest]]
+  - [[-1, 6], 1, Concat, [1]]
+  - [-1, 2, C3k2, [448, False]] # P4: 112 channels
+  - [-1, 1, nn.Upsample, [None, 2, nearest]]
+  - [[-1, 4], 1, Concat, [1]]
+  - [-1, 2, C3k2, [256, False]] # P3 stays 64 channels
+  - [-1, 1, Conv, [256, 3, 2]] # P3 -> P4 remains 64 channels
+  - [[-1, 13], 1, Concat, [1]]
+  - [-1, 2, C3k2, [448, False]] # P4: 112 channels
+  - [-1, 1, Conv, [448, 3, 2]] # P4 -> P5: 112 channels
+  - [[-1, 10], 1, Concat, [1]]
+  - [-1, 2, C3k2, [896, True]] # P5: 224 channels
+  - [[16, 19, 22], 1, Detect, [nc]]
